@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To-Do Tugas Sederhana</title>
+  <style>
+    :root {
+      --bg:#f5f7fb; --card:#ffffff; --text:#222; --muted:#666;
+      --ok:#4caf50; --soon:#ff9800; --late:#f44336; --line:#e5e8ef;
+    }
+    body.dark {
+      --bg:#121212; --card:#1e1e1e; --text:#eee; --muted:#aaa;
+      --ok:#81c784; --soon:#ffb74d; --late:#ef5350; --line:#333;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui, Arial, sans-serif; background:var(--bg); color:var(--text);
+      display:flex; justify-content:center; padding:15px;
+      transition:background .3s, color .3s;
+    }
+    .wrap{
+      width:100%; max-width:680px; background:var(--card); border:1px solid var(--line);
+      border-radius:14px; padding:16px; box-shadow:0 6px 24px rgba(0,0,0,.06);
+      transition:background .3s, border-color .3s;
+    }
+    h1{margin:0 0 12px; font-size:20px; text-align:center}
+    .row{display:grid; grid-template-columns:1fr; gap:10px; margin-top:10px}
+    input, textarea, button, select{
+      width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; font-size:15px;
+      background:var(--card); color:var(--text); transition:.3s;
+    }
+    textarea{resize:vertical; min-height:70px}
+    button{background:var(--ok); color:#fff; cursor:pointer; border:none}
+    button:hover{filter:brightness(.95)}
+    ul{list-style:none; margin:16px 0 0; padding:0}
+    li{
+      border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:#fafbff;
+      transition:.3s;
+    }
+    body.dark li{background:#2a2a2a}
+    .head{display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+    .title{font-weight:700; font-size:16px; word-break:break-word; cursor:pointer; flex:1}
+    .tools{display:flex; gap:6px; margin-top:6px}
+    .tools button{padding:8px 10px; font-size:13px; border-radius:8px}
+    .tools .del{background:var(--late)}
+    .tools .edit{background:#2196f3}
+    .note{margin-top:6px; color:var(--muted); font-style:italic; white-space:pre-wrap}
+    .deadline{margin-top:6px; font-size:13px; font-weight:700}
+    .status-ok{color:var(--ok)} .status-soon{color:var(--soon)} .status-late{color:var(--late)}
+    .done{opacity:.7; text-decoration:line-through}
+    .progress{margin-top:8px; height:8px; background:#e9edf6; border-radius:999px; overflow:hidden}
+    body.dark .progress{background:#444}
+    .bar{height:100%}
+    .bar.ok{background:var(--ok)} .bar.soon{background:var(--soon)} .bar.late{background:var(--late)}
+    .filters{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap}
+    .filters input{flex:1}
+    .muted{color:var(--muted); font-size:12px; text-align:center; margin-top:8px}
+    .toggle{
+      display:block; margin:0 auto 10px; padding:8px 14px; font-size:14px;
+      background:#555; color:#fff; border:none; border-radius:8px; cursor:pointer;
+    }
+
+    /* Responsif khusus HP */
+    @media (max-width:480px){
+      h1{font-size:18px}
+      input, textarea, button, select{font-size:14px; padding:10px}
+      .tools{flex-wrap:wrap}
+      .tools button{flex:1}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <button class="toggle" id="modeBtn">🌙 Mode Gelap</button>
+    <h1>📌 To-Do Tugas</h1>
+
+    <div class="row">
+      <input id="title" type="text" placeholder="Judul tugas…" />
+      <textarea id="note" placeholder="Catatan (opsional)…"></textarea>
+      <div class="row" style="grid-template-columns:1fr 1fr;">
+        <input id="date" type="date" />
+        <input id="time" type="time" />
+      </div>
+      <button id="addBtn">Tambah Tugas</button>
+      <div class="filters">
+        <input id="search" type="text" placeholder="Cari tugas…" />
+        <select id="filter">
+          <option value="all">Semua</option>
+          <option value="todo">Belum Selesai</option>
+          <option value="done">Selesai</option>
+        </select>
+      </div>
+    </div>
+
+    <ul id="list"></ul>
+    <div class="muted">Data tersimpan otomatis di browser (localStorage).</div>
+  </div>
+
+  <script>
+    const el = {
+      title: document.getElementById('title'),
+      note: document.getElementById('note'),
+      date: document.getElementById('date'),
+      time: document.getElementById('time'),
+      add:  document.getElementById('addBtn'),
+      list: document.getElementById('list'),
+      search: document.getElementById('search'),
+      filter: document.getElementById('filter'),
+      mode: document.getElementById('modeBtn')
+    };
+
+    const load = () => JSON.parse(localStorage.getItem('tasks-basic')||'[]');
+    const save = (tasks) => localStorage.setItem('tasks-basic', JSON.stringify(tasks));
+
+    function render(){
+      const tasks = load();
+      const q = el.search.value.toLowerCase();
+      const f = el.filter.value;
+      el.list.innerHTML = '';
+      tasks
+        .filter(t=>{
+          const matches = (t.title.toLowerCase().includes(q) || (t.note||'').toLowerCase().includes(q));
+          const byState = f==='all' || (f==='done'&&t.done) || (f==='todo'&&!t.done);
+          return matches && byState;
+        })
+        .forEach((t, idx)=>{
+          const li = document.createElement('li');
+          let statusClass='status-ok', statusText='✔️ Masih ada waktu';
+          let progress=null;
+          if(t.date){
+            const now=new Date();
+            const dl=new Date(t.date+'T'+(t.time||'23:59'));
+            const start=new Date(t.date+'T00:00');
+            const totalMs=Math.max(1, dl-start);
+            const leftMs=dl-now;
+            const usedPct=Math.max(0, Math.min(100, 100-(leftMs/totalMs*100)));
+            progress={pct:usedPct, band:'ok'};
+            if(usedPct>=70) progress.band='soon';
+            if(usedPct>=90||leftMs<0) progress.band='late';
+            if(leftMs<0){statusClass='status-late'; statusText='❌ Lewat deadline';}
+            else if(leftMs<=24*60*60*1000){statusClass='status-soon'; statusText='⚠️ Segera dikumpulkan';}
+          }
+          li.innerHTML=`
+            <div class="head">
+              <div class="title ${t.done?'done':''}" data-idx="${idx}">${escapeHTML(t.title)}</div>
+              <div class="tools">
+                <button class="edit" data-idx="${idx}">Edit</button>
+                <button class="del" data-idx="${idx}">Hapus</button>
+              </div>
+            </div>
+            ${t.note?`<div class="note">${escapeHTML(t.note)}</div>`:''}
+            ${t.date?`<div class="deadline ${statusClass}">📅 ${t.date}${t.time?' '+t.time:''} — ${statusText}</div>`:''}
+            ${progress?`<div class="progress"><div class="bar ${progress.band}" style="width:${progress.pct.toFixed(1)}%"></div></div>`:''}
+          `;
+          el.list.appendChild(li);
+        });
+    }
+
+    el.add.onclick = function(){
+      const title=el.title.value.trim();
+      if(!title) return;
+      const task={title,note:el.note.value.trim(),date:el.date.value||'',time:el.time.value||'',done:false};
+      const tasks=load(); tasks.push(task); save(tasks);
+      el.title.value=''; el.note.value=''; el.date.value=''; el.time.value='';
+      render();
+    };
+
+    el.list.addEventListener('click',(e)=>{
+      const idx=e.target.dataset.idx; if(idx===undefined) return;
+      const tasks=load();
+      if(e.target.classList.contains('del')){tasks.splice(idx,1); save(tasks); render();}
+      if(e.target.classList.contains('edit')){
+        const t=tasks[idx]; el.title.value=t.title; el.note.value=t.note||''; el.date.value=t.date||''; el.time.value=t.time||'';
+        tasks.splice(idx,1); save(tasks); render();
+      }
+      if(e.target.classList.contains('title')){tasks[idx].done=!tasks[idx].done; save(tasks); render();}
+    });
+
+    el.search.oninput=render; el.filter.onchange=render;
+
+    function escapeHTML(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+    // Dark mode toggle
+    el.mode.onclick=function(){
+      document.body.classList.toggle('dark');
+      el.mode.textContent = document.body.classList.contains('dark') ? "☀️ Mode Terang" : "🌙 Mode Gelap";
+    };
+
+    render(); setInterval(render,60000);
+  </script>
+</body>
+</html>
